@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Navidix FLIR 2D Heat PDE Demo — Zero-Build Interactive Silicon Thermal Simulator</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
+    background: #08090B; color: #E4E7EA; display: grid; place-items: center;
+    min-height: 100vh; padding: 24px; box-sizing: border-box;
+  }
+  .card {
+    max-width: 820px; width: 100%; background: #101216;
+    border: 1px solid #262A31; border-radius: 16px; padding: 24px;
+    display: grid; grid-template-columns: 320px 1fr; gap: 24px;
+  }
+  @media (max-width: 720px) { .card { grid-template-columns: 1fr; } }
+  h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.02em; }
+  p.sub { margin: 0 0 18px; color: #98A0AA; font-size: 13px; line-height: 1.5; }
+  canvas#flir {
+    width: 100%; aspect-ratio: 1; image-rendering: auto;
+    border-radius: 12px; border: 1px solid #262A31; background: #0B102A;
+  }
+  .ctrl { margin-bottom: 14px; }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #CBD5E1; }
+  .ctrl input[type="range"] { width: 100%; accent-color: #E5202A; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: #161A22; color: #E4E7EA; border: 1px solid #262A31;
+    border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer;
+  }
+  button.active { border-color: #E5202A; background: rgba(229, 32, 42, 0.16); color: #fff; }
+  .stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px;
+  }
+  .stat {
+    background: #0B0E14; border: 1px solid #1E232C; border-radius: 10px; padding: 10px 12px;
+  }
+  .stat small { display: block; color: #98A0AA; font-size: 11px; margin-bottom: 4px; }
+  .stat b { font-family: ui-monospace, Menlo, monospace; font-size: 16px; }
+  .warn { color: #F87171; }
+  .ok { color: #34D399; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div>
+    <canvas id="flir" width="320" height="320"></canvas>
+  </div>
+  <div>
+    <h1>Live 48×48 2D Heat PDE — Ironbow FLIR</h1>
+    <p class="sub">Standalone zero-build demo of <code>src/flir-heat-pde.js</code> solving 2D silicon heat diffusion with CMOS dynamic power <code>P = α·C·V²·f</code>, exponential leakage, and 100°C PROCHOT throttling.</p>
+
+    <div class="ctrl">
+      <label><span>Clock Frequency</span><b id="vFreq">5.20 GHz</b></label>
+      <input id="freq" type="range" min="1.8" max="6.0" step="0.1" value="5.2" />
+    </div>
+    <div class="ctrl">
+      <label><span>Core Voltage (Vcore)</span><b id="vVolt">1.25 V</b></label>
+      <input id="volt" type="range" min="0.75" max="1.50" step="0.01" value="1.25" />
+    </div>
+    <div class="ctrl">
+      <label><span>Workload</span></label>
+      <div class="row" id="wlRow">
+        <button data-wl="idle">Idle</button>
+        <button data-wl="gaming">Gaming</button>
+        <button data-wl="render" class="active">All-Core Render</button>
+      </div>
+    </div>
+    <div class="ctrl">
+      <label><span>Cooling Solution</span></label>
+      <div class="row" id="coolRow">
+        <button data-cool="aio360" class="active">360mm AIO</button>
+        <button data-cool="air">Air Tower</button>
+        <button data-cool="bare">Bare Die (No Cooler)</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Peak Die Temp</small><b id="sMax">--</b></div>
+      <div class="stat"><small>Total CMOS Power</small><b id="sPwr">--</b></div>
+      <div class="stat"><small>Leakage Power</small><b id="sLeak">--</b></div>
+      <div class="stat"><small>PROCHOT Status</small><b id="sStat">--</b></div>
+    </div>
+  </div>
+</div>
+
+<script src="../src/flir-heat-pde.js"></script>
+<script>
+  const solver = new window.NavidixFLIR.HeatPDESolver2D({ gridSize: 48 });
+  const out = document.getElementById('flir');
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+
+  let workload = 'render';
+  let cooler = 'aio360';
+  const freqEl = document.getElementById('freq');
+  const voltEl = document.getElementById('volt');
+
+  document.getElementById('wlRow').addEventListener('click', (e) => {
+    if (!e.target.dataset.wl) return;
+    workload = e.target.dataset.wl;
+    document.querySelectorAll('#wlRow button').forEach(b => b.classList.toggle('active', b === e.target));
+  });
+  document.getElementById('coolRow').addEventListener('click', (e) => {
+    if (!e.target.dataset.cool) return;
+    cooler = e.target.dataset.cool;
+    document.querySelectorAll('#coolRow button').forEach(b => b.classList.toggle('active', b === e.target));
+  });
+
+  function tick() {
+    const f = parseFloat(freqEl.value);
+    const v = parseFloat(voltEl.value);
+    document.getElementById('vFreq').textContent = f.toFixed(2) + ' GHz';
+    document.getElementById('vVolt').textContent = v.toFixed(2) + ' V';
+
+    const res = solver.step(f, v, workload, cooler);
+    ctx.drawImage(solver.canvas, 0, 0, out.width, out.height);
+
+    document.getElementById('sMax').textContent = res.maxT.toFixed(1) + ' °C';
+    document.getElementById('sPwr').textContent = res.pTotal.toFixed(1) + ' W';
+    document.getElementById('sLeak').textContent = res.pLeak.toFixed(1) + ' W';
+    const st = document.getElementById('sStat');
+    st.textContent = res.throttled ? 'THROTTLED → ' + res.effFreq.toFixed(2) + ' GHz' : 'NOMINAL';
+    st.className = res.throttled ? 'warn' : 'ok';
+    requestAnimationFrame(tick);
+  }
+  tick();
+</script>
+</body>
+</html>
