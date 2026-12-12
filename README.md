@@ -129,6 +129,15 @@ npx serve .
 
 ---
 
+## More Open-Source Projects by Navidix Studio
+
+- **[`navidix-studio`](https://github.com/NavidixStudio/navidix-studio)** — Full 470+ model Navidix Studio OS showcase & verified OAuth 2.1 Remote MCP Server (`com.navidixstudio/navidix-studio`)
+- **[`ai-production-budget-calculator`](https://github.com/NavidixStudio/ai-production-budget-calculator)** — Zero-dependency MIT 4K AI video, photo, audio & live OpenRouter budget calculator
+- **[`ai-prompt-model-workbench`](https://github.com/NavidixStudio/ai-prompt-model-workbench)** — Offline AI Prompt Builder, 337+ Model Finder & multilingual BPE token estimator
+- **[`awesome-ai-cinema-prompts-2026`](https://github.com/NavidixStudio/awesome-ai-cinema-prompts-2026)** — Production-tested Dec 2026 cinema, 4K photo & coding prompt blueprints
+
+---
+
 ## License
 
-MIT © 2026 [Mohammad Navidi — Navidix Studio](https://navidixstudio.com)
+MIT © 2026 [Mohammad Navidi — Navidix Studio](https://navidixstudio.com/en/)
